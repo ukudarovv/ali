@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Профиль — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/profile.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container" id="content"></div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar, isLoggedIn, getUser } from '/js/auth.js';
+    import { loadPublicProfile, renderProfileHeader, renderSkills, renderExperiences, renderEducation, getUploadUrl } from '/js/profile.js';
+    import { renderProjectCard } from '/js/projects.js';
+    import { api, getQueryParam } from '/js/api.js';
+
+    initPage(''); initTheme(); initNavbar();
+
+    const username = getQueryParam('username');
+    if (!username) { document.getElementById('content').innerHTML = '<div class="alert alert--error">Username не указан</div>'; throw new Error(); }
+
+    async function load() {
+      const content = document.getElementById('content');
+      content.innerHTML = '<div class="loader-wrap"><span class="loader"></span> Загрузка...</div>';
+      try {
+        const data = await loadPublicProfile(username);
+        const { profile, skills, experiences, education, certificates, projects } = data;
+        const user = getUser();
+        const isEmployer = user?.role === 'employer';
+
+        content.innerHTML = `
+          <div id="profile-header"></div>
+          <div class="profile-actions">
+            ${isLoggedIn() ? `<a href="messages.html?userId=${profile.userId}" class="btn btn--primary">Написать сообщение</a>` : ''}
+            ${isEmployer ? `<button id="save-candidate" class="btn btn--ghost">💾 Сохранить кандидата</button>` : ''}
+          </div>
+          <div class="profile-section"><h2>О себе</h2><p>${profile.about || 'Не указано'}</p></div>
+          <div class="profile-section"><h2>Навыки</h2><div id="skills"></div></div>
+          <div class="profile-section"><h2>Опыт</h2><div id="experiences"></div></div>
+          <div class="profile-section"><h2>Образование</h2><div id="education"></div></div>
+          <div class="profile-section"><h2>Проекты</h2><div id="projects"></div></div>
+          <div class="profile-section"><h2>Сертификаты</h2><div id="certificates"></div></div>
+          ${profile.resumePdf ? `<a href="${getUploadUrl(profile.resumePdf)}" target="_blank" class="btn btn--ghost">📄 Скачать резюме</a>` : ''}
+        `;
+
+        renderProfileHeader(profile, document.getElementById('profile-header'));
+        renderSkills(skills, document.getElementById('skills'));
+        renderExperiences(experiences, document.getElementById('experiences'));
+        renderEducation(education, document.getElementById('education'));
+        document.getElementById('projects').innerHTML = projects.length
+          ? `<div class="grid grid--2">${projects.map((p) => renderProjectCard(p, profile)).join('')}</div>`
+          : '<div class="empty-state">Пока нет проектов</div>';
+        document.getElementById('certificates').innerHTML = certificates.length
+          ? certificates.map((c) => `<div class="card card__body"><strong>${c.title}</strong></div>`).join('')
+          : '<div class="empty-state">Нет сертификатов</div>';
+
+        document.getElementById('save-candidate')?.addEventListener('click', async () => {
+          await api(`/saved-candidates/${profile.userId}`, { method: 'POST', body: {} });
+          alert('Кандидат сохранён');
+        });
+      } catch (err) {
+        content.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

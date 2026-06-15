@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Регистрация — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="auth-page">
+    <div class="auth-card">
+      <h1>Регистрация</h1>
+      <p class="auth-card__subtitle">Создайте аккаунт на платформе</p>
+      <form id="register-form">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label for="password">Пароль</label>
+          <input type="password" id="password" class="form-input" minlength="8" required>
+        </div>
+        <div class="form-group">
+          <label for="password2">Повтор пароля</label>
+          <input type="password" id="password2" class="form-input" minlength="8" required>
+        </div>
+        <div class="form-group">
+          <label>Тип аккаунта</label>
+          <div class="role-selector">
+            <label class="role-option selected" id="role-applicant">
+              <input type="radio" name="role" value="applicant" checked>
+              <div>🔍 Я ищу работу</div>
+            </label>
+            <label class="role-option" id="role-employer">
+              <input type="radio" name="role" value="employer">
+              <div>🏢 Я работодатель</div>
+            </label>
+          </div>
+        </div>
+        <div id="error" class="form-error" hidden></div>
+        <button type="submit" class="btn btn--primary" style="width:100%">Зарегистрироваться</button>
+      </form>
+      <div class="oauth-buttons">
+        <button class="btn btn--ghost" disabled onclick="alert('Скоро будет доступно')">Google</button>
+        <button class="btn btn--ghost" disabled onclick="alert('Скоро будет доступно')">GitHub</button>
+        <button class="btn btn--ghost" disabled onclick="alert('Скоро будет доступно')">Telegram</button>
+      </div>
+      <p class="auth-footer">Уже есть аккаунт? <a href="login.html">Войти</a></p>
+    </div>
+  </main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar, register, isLoggedIn } from '/js/auth.js';
+
+    if (isLoggedIn()) window.location.href = '/pages/profile.html';
+    initPage('');
+    initTheme();
+    initNavbar();
+
+    document.querySelectorAll('.role-option').forEach((el) => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.role-option').forEach((o) => o.classList.remove('selected'));
+        el.classList.add('selected');
+        el.querySelector('input').checked = true;
+      });
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('error');
+      errorEl.hidden = true;
+      const password = document.getElementById('password').value;
+      const password2 = document.getElementById('password2').value;
+      if (password !== password2) {
+        errorEl.textContent = 'Пароли не совпадают';
+        errorEl.hidden = false;
+        return;
+      }
+      try {
+        const role = document.querySelector('input[name="role"]:checked').value;
+        await register(document.getElementById('email').value, password, role);
+        window.location.href = '/pages/profile-edit.html';
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>

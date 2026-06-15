@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Специалисты — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container">
+    <div class="page-header"><h1>Поиск специалистов</h1><p>Найдите профессионалов по навыкам, городу и статусу</p></div>
+    <form class="filters" id="filters">
+      <input class="form-input" name="search" placeholder="Поиск..." id="search">
+      <input class="form-input" name="country" placeholder="Страна">
+      <input class="form-input" name="city" placeholder="Город">
+      <input class="form-input" name="profession" placeholder="Профессия">
+      <input class="form-input" name="skills" placeholder="Навыки (через запятую)">
+      <select class="form-select" name="jobStatus">
+        <option value="">Все статусы</option>
+        <option value="looking">Ищу работу</option>
+        <option value="open">Рассматриваю</option>
+        <option value="not_looking">Не ищу</option>
+      </select>
+      <button class="btn btn--primary">Найти</button>
+    </form>
+    <div id="results"></div>
+  </div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar } from '/js/auth.js';
+    import { searchSpecialists, renderSpecialistsGrid, showLoader } from '/js/search.js';
+    import { getQueryParam } from '/js/api.js';
+
+    initPage('specialists'); initTheme(); initNavbar();
+
+    const form = document.getElementById('filters');
+    const searchParam = getQueryParam('search');
+    if (searchParam) form.search.value = searchParam;
+
+    async function search() {
+      const results = document.getElementById('results');
+      showLoader(results);
+      const params = Object.fromEntries(new FormData(form).entries());
+      Object.keys(params).forEach((k) => { if (!params[k]) delete params[k]; });
+      try {
+        const data = await searchSpecialists(params);
+        renderSpecialistsGrid(data.profiles, results);
+      } catch (err) {
+        results.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
+      }
+    }
+
+    form.addEventListener('submit', (e) => { e.preventDefault(); search(); });
+    search();
+  </script>
+</body>
+</html>

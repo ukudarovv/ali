@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Новости — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container">
+    <div class="page-header"><h1>Новости платформы</h1></div>
+    <form class="filters" id="search-form">
+      <input class="form-input" name="search" placeholder="Поиск новостей...">
+      <button class="btn btn--primary">Найти</button>
+    </form>
+    <div id="news"></div>
+  </div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar } from '/js/auth.js';
+    import { loadNews, renderNewsList, showLoader } from '/js/news.js';
+
+    initPage('news'); initTheme(); initNavbar();
+
+    async function search() {
+      const el = document.getElementById('news');
+      showLoader(el);
+      const search = new FormData(document.getElementById('search-form')).get('search');
+      try {
+        const data = await loadNews(search ? { search } : {});
+        renderNewsList(data.news, el);
+      } catch (err) {
+        el.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
+      }
+    }
+
+    document.getElementById('search-form').addEventListener('submit', (e) => { e.preventDefault(); search(); });
+    search();
+  </script>
+</body>
+</html>

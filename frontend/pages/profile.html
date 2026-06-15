@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мой профиль — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/profile.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container" id="content"></div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar, requireAuth } from '/js/auth.js';
+    import { loadMyProfile, renderProfileHeader, renderSkills, renderExperiences, renderEducation, getUploadUrl } from '/js/profile.js';
+    import { renderProjectCard } from '/js/projects.js';
+
+    if (!requireAuth()) throw new Error('auth');
+    initPage('');
+    initTheme();
+    initNavbar();
+
+    async function load() {
+      const content = document.getElementById('content');
+      content.innerHTML = '<div class="loader-wrap"><span class="loader"></span> Загрузка...</div>';
+      try {
+        const data = await loadMyProfile();
+        const { profile, skills, experiences, education, certificates, projects } = data;
+
+        content.innerHTML = `
+          <div id="profile-header"></div>
+          <div class="profile-actions">
+            <a href="profile-edit.html" class="btn btn--primary">Редактировать</a>
+            ${profile.username ? `<a href="public-profile.html?username=${profile.username}" class="btn btn--ghost">Публичный профиль</a>` : ''}
+          </div>
+          <div class="profile-section"><h2>О себе</h2><p>${profile.about || 'Не указано'}</p></div>
+          <div class="profile-section"><h2>Навыки</h2><div id="skills"></div></div>
+          <div class="profile-section"><h2>Опыт работы</h2><div id="experiences"></div></div>
+          <div class="profile-section"><h2>Образование</h2><div id="education"></div></div>
+          <div class="profile-section"><h2>Проекты</h2><div id="projects"></div></div>
+          <div class="profile-section"><h2>Сертификаты</h2><div id="certificates"></div></div>
+          <div class="profile-section"><h2>Контакты</h2><div class="contacts-grid" id="contacts"></div></div>
+          ${profile.resumePdf ? `<a href="${getUploadUrl(profile.resumePdf)}" target="_blank" class="btn btn--ghost">📄 Скачать резюме</a>` : ''}
+        `;
+
+        renderProfileHeader(profile, document.getElementById('profile-header'));
+        renderSkills(skills, document.getElementById('skills'));
+        renderExperiences(experiences, document.getElementById('experiences'));
+        renderEducation(education, document.getElementById('education'));
+
+        document.getElementById('projects').innerHTML = projects.length
+          ? `<div class="grid grid--2">${projects.map((p) => renderProjectCard(p, profile)).join('')}</div>`
+          : '<div class="empty-state">Пока нет проектов</div>';
+
+        document.getElementById('certificates').innerHTML = certificates.length
+          ? certificates.map((c) => `<div class="card card__body">${c.image ? `<img src="${getUploadUrl(c.image)}" style="max-height:100px;margin-bottom:0.5rem">` : ''}<strong>${c.title}</strong></div>`).join('')
+          : '<div class="empty-state">Сертификаты не добавлены</div>';
+
+        const contacts = profile.contacts || {};
+        document.getElementById('contacts').innerHTML = Object.entries(contacts).filter(([, v]) => v).map(([k, v]) => `<div class="contact-item"><strong>${k}</strong>${v}</div>`).join('') || '<div class="empty-state">Контакты не указаны</div>';
+      } catch (err) {
+        content.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

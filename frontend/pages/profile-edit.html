@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Редактирование профиля — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/profile.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container">
+    <div class="page-header"><h1>Редактирование профиля</h1></div>
+    <div id="alert"></div>
+
+    <div class="edit-section">
+      <h3>Основная информация</h3>
+      <form id="profile-form">
+        <div class="grid grid--2">
+          <div class="form-group"><label>Username</label><input class="form-input" name="username" required></div>
+          <div class="form-group"><label>Профессия</label><input class="form-input" name="profession"></div>
+          <div class="form-group"><label>Имя</label><input class="form-input" name="firstName"></div>
+          <div class="form-group"><label>Фамилия</label><input class="form-input" name="lastName"></div>
+          <div class="form-group"><label>Страна</label><input class="form-input" name="country"></div>
+          <div class="form-group"><label>Город</label><input class="form-input" name="city"></div>
+          <div class="form-group"><label>Статус</label>
+            <select class="form-select" name="jobStatus">
+              <option value="looking">🟢 Ищу работу</option>
+              <option value="open">🟡 Рассматриваю предложения</option>
+              <option value="not_looking">🔴 Не ищу работу</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label>Краткое описание</label><input class="form-input" name="shortDescription"></div>
+        <div class="form-group"><label>О себе</label><textarea class="form-textarea" name="about"></textarea></div>
+        <button type="submit" class="btn btn--primary">Сохранить</button>
+      </form>
+    </div>
+
+    <div class="edit-section">
+      <h3>Файлы</h3>
+      <div style="display:flex;gap:1rem;flex-wrap:wrap">
+        <label class="btn btn--ghost">Avatar <input type="file" id="avatar" accept="image/*" hidden></label>
+        <label class="btn btn--ghost">Banner <input type="file" id="banner" accept="image/*" hidden></label>
+        <label class="btn btn--ghost">Резюме PDF <input type="file" id="resume" accept=".pdf" hidden></label>
+      </div>
+    </div>
+
+    <div class="edit-section">
+      <h3>Навыки</h3>
+      <form class="inline-form" id="skill-form">
+        <input class="form-input" id="skill-name" placeholder="JavaScript" required>
+        <button class="btn btn--primary">Добавить</button>
+      </form>
+      <ul class="item-list" id="skills-list"></ul>
+    </div>
+
+    <div class="edit-section">
+      <h3>Опыт работы</h3>
+      <form id="exp-form">
+        <div class="grid grid--2">
+          <div class="form-group"><label>Компания</label><input class="form-input" name="company" required></div>
+          <div class="form-group"><label>Должность</label><input class="form-input" name="position" required></div>
+          <div class="form-group"><label>Начало</label><input type="date" class="form-input" name="startDate" required></div>
+          <div class="form-group"><label>Конец</label><input type="date" class="form-input" name="endDate"></div>
+        </div>
+        <div class="form-group"><label>Описание</label><textarea class="form-textarea" name="description"></textarea></div>
+        <button class="btn btn--primary">Добавить опыт</button>
+      </form>
+      <div id="experiences-list" style="margin-top:1rem"></div>
+    </div>
+
+    <div class="edit-section">
+      <h3>Образование</h3>
+      <form id="edu-form">
+        <div class="grid grid--2">
+          <div class="form-group"><label>Учебное заведение</label><input class="form-input" name="institution" required></div>
+          <div class="form-group"><label>Специальность</label><input class="form-input" name="specialty" required></div>
+          <div class="form-group"><label>Начало</label><input type="date" class="form-input" name="startDate" required></div>
+          <div class="form-group"><label>Конец</label><input type="date" class="form-input" name="endDate"></div>
+        </div>
+        <button class="btn btn--primary">Добавить</button>
+      </form>
+      <div id="education-list" style="margin-top:1rem"></div>
+    </div>
+
+    <div class="edit-section">
+      <h3>Сертификаты</h3>
+      <form id="cert-form">
+        <div class="inline-form">
+          <input class="form-input" name="title" placeholder="Название" required>
+          <input type="file" name="image" accept="image/*">
+          <button class="btn btn--primary">Добавить</button>
+        </div>
+      </form>
+      <ul class="item-list" id="cert-list"></ul>
+    </div>
+  </div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar, requireAuth } from '/js/auth.js';
+    import {
+      loadMyProfile, updateProfile, uploadFile,
+      addSkill, deleteSkill, addExperience, deleteExperience,
+      addEducation, deleteEducation, addCertificate, deleteCertificate,
+      renderExperiences, renderEducation
+    } from '/js/profile.js';
+
+    if (!requireAuth()) throw new Error('auth');
+    initPage(''); initTheme(); initNavbar();
+
+    const alertEl = document.getElementById('alert');
+    const showAlert = (msg, type = 'success') => {
+      alertEl.innerHTML = `<div class="alert alert--${type}">${msg}</div>`;
+      setTimeout(() => { alertEl.innerHTML = ''; }, 3000);
+    };
+
+    let profileData;
+
+    async function refresh() {
+      profileData = await loadMyProfile();
+      const p = profileData.profile;
+      const form = document.getElementById('profile-form');
+      ['username','firstName','lastName','profession','shortDescription','about','country','city','jobStatus'].forEach((f) => {
+        if (form[f]) form[f].value = p[f] || '';
+      });
+
+      document.getElementById('skills-list').innerHTML = profileData.skills.map((s) =>
+        `<li>${s.name} <button class="btn btn--ghost btn--sm" data-del-skill="${s._id}">✕</button></li>`
+      ).join('');
+
+      renderExperiences(profileData.experiences, document.getElementById('experiences-list'));
+      renderEducation(profileData.education, document.getElementById('education-list'));
+
+      document.getElementById('cert-list').innerHTML = profileData.certificates.map((c) =>
+        `<li>${c.title} <button class="btn btn--ghost btn--sm" data-del-cert="${c._id}">✕</button></li>`
+      ).join('');
+
+      document.querySelectorAll('[data-del-skill]').forEach((b) => b.onclick = async () => { await deleteSkill(b.dataset.delSkill); refresh(); });
+      document.querySelectorAll('[data-del-cert]').forEach((b) => b.onclick = async () => { await deleteCertificate(b.dataset.delCert); refresh(); });
+    }
+
+    document.getElementById('profile-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+      await updateProfile(body);
+      showAlert('Профиль сохранён');
+    };
+
+    document.getElementById('avatar').onchange = async (e) => {
+      await uploadFile('/profiles/avatar', 'avatar', e.target.files[0]);
+      showAlert('Avatar загружен');
+    };
+    document.getElementById('banner').onchange = async (e) => {
+      await uploadFile('/profiles/banner', 'banner', e.target.files[0]);
+      showAlert('Banner загружен');
+    };
+    document.getElementById('resume').onchange = async (e) => {
+      await uploadFile('/profiles/resume', 'resume', e.target.files[0]);
+      showAlert('Резюме загружено');
+    };
+
+    document.getElementById('skill-form').onsubmit = async (e) => {
+      e.preventDefault();
+      await addSkill(document.getElementById('skill-name').value);
+      document.getElementById('skill-name').value = '';
+      refresh();
+    };
+
+    document.getElementById('exp-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await addExperience(Object.fromEntries(fd.entries()));
+      e.target.reset();
+      refresh();
+    };
+
+    document.getElementById('edu-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await addEducation(Object.fromEntries(fd.entries()));
+      e.target.reset();
+      refresh();
+    };
+
+    document.getElementById('cert-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await addCertificate(fd.get('title'), fd.get('image'));
+      e.target.reset();
+      refresh();
+    };
+
+    refresh();
+  </script>
+</body>
+</html>

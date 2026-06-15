@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Уведомления — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/messages.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:center">
+      <h1>Уведомления</h1>
+      <button class="btn btn--ghost btn--sm" id="read-all">Отметить все прочитанными</button>
+    </div>
+    <div class="filters">
+      <button class="btn btn--ghost btn--sm filter-btn active" data-filter="">Все</button>
+      <button class="btn btn--ghost btn--sm filter-btn" data-filter="false">Непрочитанные</button>
+      <button class="btn btn--ghost btn--sm filter-btn" data-filter="true">Прочитанные</button>
+    </div>
+    <div id="notifications"></div>
+  </div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar, requireAuth } from '/js/auth.js';
+    import { loadNotifications, renderNotifications, markAllAsRead } from '/js/notifications.js';
+
+    if (!requireAuth()) throw new Error('auth');
+    initPage(''); initTheme(); initNavbar();
+
+    let filter = undefined;
+
+    async function refresh() {
+      const data = await loadNotifications(filter);
+      renderNotifications(data.notifications, document.getElementById('notifications'));
+    }
+
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const val = btn.dataset.filter;
+        filter = val === '' ? undefined : val;
+        refresh();
+      });
+    });
+
+    document.getElementById('read-all').addEventListener('click', async () => {
+      await markAllAsRead();
+      refresh();
+    });
+
+    refresh();
+  </script>
+</body>
+</html>

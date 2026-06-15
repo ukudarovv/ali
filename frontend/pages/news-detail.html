@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Новость — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container" id="content" style="max-width:800px"></div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar } from '/js/auth.js';
+    import { loadNewsItem } from '/js/news.js';
+    import { getUploadUrl, getQueryParam, formatDate } from '/js/api.js';
+
+    initPage('news'); initTheme(); initNavbar();
+
+    const slug = getQueryParam('slug');
+    if (!slug) { document.getElementById('content').innerHTML = '<div class="alert alert--error">Slug не указан</div>'; throw new Error(); }
+
+    loadNewsItem(slug).then((item) => {
+      document.getElementById('content').innerHTML = `
+        <article>
+          ${item.coverImage ? `<img src="${getUploadUrl(item.coverImage)}" style="width:100%;max-height:400px;object-fit:cover;border-radius:8px;margin-bottom:1.5rem">` : ''}
+          <p class="news-card__date">${formatDate(item.createdAt)}</p>
+          <h1 style="margin-bottom:1rem">${item.title}</h1>
+          <div style="line-height:1.7">${item.content.replace(/\n/g, '<br>')}</div>
+        </article>
+      `;
+    }).catch((err) => {
+      document.getElementById('content').innerHTML = `<div class="alert alert--error">${err.message}</div>`;
+    });
+  </script>
+</body>
+</html>

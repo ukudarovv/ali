@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Админ-панель — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container">
+    <div class="admin-layout">
+      <aside class="admin-sidebar">
+        <a href="#" class="tab-link active" data-tab="dashboard">Dashboard</a>
+        <a href="#" class="tab-link" data-tab="users">Пользователи</a>
+        <a href="#" class="tab-link" data-tab="projects">Проекты</a>
+        <a href="#" class="tab-link" data-tab="news">Новости</a>
+        <a href="#" class="tab-link" data-tab="ads">Реклама</a>
+      </aside>
+      <div class="admin-content">
+        <div id="tab-dashboard" class="tab-panel">
+          <h1>Dashboard</h1>
+          <div id="stats" style="margin-top:1.5rem"></div>
+        </div>
+        <div id="tab-users" class="tab-panel" hidden>
+          <h1>Пользователи</h1>
+          <form class="filters" id="user-filters" style="margin-top:1rem">
+            <input class="form-input" name="search" placeholder="Email">
+            <select class="form-select" name="role"><option value="">Все роли</option><option value="applicant">applicant</option><option value="employer">employer</option><option value="admin">admin</option></select>
+            <button class="btn btn--primary">Поиск</button>
+          </form>
+          <div id="users" style="margin-top:1rem"></div>
+        </div>
+        <div id="tab-projects" class="tab-panel" hidden>
+          <h1>Проекты</h1>
+          <div id="admin-projects" style="margin-top:1rem"></div>
+        </div>
+        <div id="tab-news" class="tab-panel" hidden>
+          <h1>Новости</h1>
+          <form id="news-form" style="margin:1rem 0;padding:1rem;background:var(--bg-secondary);border-radius:8px">
+            <h3>Создать новость</h3>
+            <div class="form-group"><input class="form-input" name="title" placeholder="Заголовок" required></div>
+            <div class="form-group"><input class="form-input" name="excerpt" placeholder="Краткое описание"></div>
+            <div class="form-group"><textarea class="form-textarea" name="content" placeholder="Текст" required></textarea></div>
+            <div class="form-group"><label><input type="checkbox" name="isPublished" checked> Опубликовать</label></div>
+            <div class="form-group"><input type="file" name="cover" accept="image/*"></div>
+            <button class="btn btn--primary">Создать</button>
+          </form>
+          <div id="admin-news"></div>
+        </div>
+        <div id="tab-ads" class="tab-panel" hidden>
+          <h1>Реклама</h1>
+          <form id="ad-form" style="margin:1rem 0;padding:1rem;background:var(--bg-secondary);border-radius:8px">
+            <h3>Добавить баннер</h3>
+            <div class="form-group"><input class="form-input" name="title" placeholder="Название" required></div>
+            <div class="form-group"><input class="form-input" name="link" placeholder="Ссылка" type="url"></div>
+            <div class="form-group">
+              <select class="form-select" name="placement">
+                <option value="home_top">home_top</option>
+                <option value="home_middle">home_middle</option>
+                <option value="profile_sidebar">profile_sidebar</option>
+                <option value="projects_top">projects_top</option>
+                <option value="specialists_top">specialists_top</option>
+              </select>
+            </div>
+            <div class="form-group"><input type="file" name="image" accept="image/*"></div>
+            <button class="btn btn--primary">Добавить</button>
+          </form>
+          <div id="admin-ads"></div>
+        </div>
+      </div>
+    </div>
+  </div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar, requireAuth, requireRole } from '/js/auth.js';
+    import {
+      loadStats, renderStats, loadUsers, renderUsersTable,
+      blockUser, unblockUser, deleteUser,
+      loadAdminNews, createNews, deleteNews,
+      loadAdminAds, createAd, deleteAd,
+      loadAdminProjects, formatDate, getUploadUrl
+    } from '/js/admin.js';
+
+    if (!requireAuth() || !requireRole('admin')) throw new Error('admin');
+    initPage(''); initTheme(); initNavbar();
+
+    document.querySelectorAll('.tab-link').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        document.querySelectorAll('.tab-link').forEach(l => l.classList.remove('active'));
+        link.classList.add('active');
+        document.querySelectorAll('.tab-panel').forEach(p => p.hidden = true);
+        document.getElementById(`tab-${link.dataset.tab}`).hidden = false;
+      });
+    });
+
+    async function loadDashboard() {
+      const stats = await loadStats();
+      renderStats(stats, document.getElementById('stats'));
+    }
+
+    async function loadUsersTab() {
+      const params = Object.fromEntries(new FormData(document.getElementById('user-filters')).entries());
+      Object.keys(params).forEach(k => { if (!params[k]) delete params[k]; });
+      const data = await loadUsers(params);
+      renderUsersTable(data.users, document.getElementById('users'), async (action, id) => {
+        if (action === 'block') await blockUser(id);
+        if (action === 'unblock') await unblockUser(id);
+        if (action === 'delete' && confirm('Удалить пользователя?')) await deleteUser(id);
+        loadUsersTab();
+      });
+    }
+
+    async function loadProjectsTab() {
+      const projects = await loadAdminProjects();
+      document.getElementById('admin-projects').innerHTML = projects.length
+        ? `<div class="table-wrap"><table class="table"><thead><tr><th>Название</th><th>Лайки</th><th>Дата</th></tr></thead><tbody>${projects.map(p=>`<tr><td>${p.title}</td><td>${p.likesCount}</td><td>${formatDate(p.createdAt)}</td></tr>`).join('')}</tbody></table></div>`
+        : '<div class="empty-state">Нет проектов</div>';
+    }
+
+    async function loadNewsTab() {
+      const news = await loadAdminNews();
+      document.getElementById('admin-news').innerHTML = news.length
+        ? news.map(n => `<div class="card card__body" style="margin-bottom:0.5rem;display:flex;justify-content:space-between;align-items:center"><div><strong>${n.title}</strong> — ${n.isPublished ? '✅' : '❌'}</div><button class="btn btn--danger btn--sm" data-del-news="${n._id}">Удалить</button></div>`).join('')
+        : '<div class="empty-state">Нет новостей</div>';
+      document.querySelectorAll('[data-del-news]').forEach(b => b.onclick = async () => { await deleteNews(b.dataset.delNews); loadNewsTab(); });
+    }
+
+    async function loadAdsTab() {
+      const ads = await loadAdminAds();
+      document.getElementById('admin-ads').innerHTML = ads.length
+        ? ads.map(a => `<div class="card card__body" style="margin-bottom:0.5rem;display:flex;justify-content:space-between;align-items:center"><div>${a.image ? `<img src="${getUploadUrl(a.image)}" style="height:40px;margin-right:0.5rem">` : ''}<strong>${a.title}</strong> (${a.placement})</div><button class="btn btn--danger btn--sm" data-del-ad="${a._id}">Удалить</button></div>`).join('')
+        : '<div class="empty-state">Нет рекламы</div>';
+      document.querySelectorAll('[data-del-ad]').forEach(b => b.onclick = async () => { await deleteAd(b.dataset.delAd); loadAdsTab(); });
+    }
+
+    document.getElementById('user-filters').onsubmit = (e) => { e.preventDefault(); loadUsersTab(); };
+    document.getElementById('news-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await createNews({
+        title: fd.get('title'),
+        excerpt: fd.get('excerpt') || '',
+        content: fd.get('content'),
+        isPublished: fd.get('isPublished') === 'on',
+      }, fd.get('cover'));
+      e.target.reset();
+      loadNewsTab();
+    };
+    document.getElementById('ad-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await createAd({ title: fd.get('title'), link: fd.get('link') || '', placement: fd.get('placement'), type: 'banner', isActive: true }, fd.get('image'));
+      e.target.reset();
+      loadAdsTab();
+    };
+
+    loadDashboard();
+    loadUsersTab();
+    loadProjectsTab();
+    loadNewsTab();
+    loadAdsTab();
+  </script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+  <div id="app-header"></div>
+
+  <main class="main">
+    <section class="hero">
+      <div class="container">
+        <h1>Платформа портфолио и поиска специалистов</h1>
+        <p class="hero__subtitle">Создайте профессиональный профиль, покажите проекты и найдите работу или таланты.</p>
+        <form class="search-bar" id="home-search">
+          <input type="text" class="form-input" placeholder="Поиск специалистов..." id="search-input">
+          <button type="submit" class="btn btn--primary">Найти</button>
+        </form>
+        <div class="hero__actions">
+          <a href="/pages/register.html" class="btn btn--primary btn--lg">Начать</a>
+          <a href="/pages/specialists.html" class="btn btn--ghost btn--lg">Специалисты</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2 class="section__title">Статистика платформы</h2>
+        <div id="stats" class="stat-grid"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2 class="section__title">Популярные специалисты</h2>
+        <div id="specialists"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2 class="section__title">Популярные проекты</h2>
+        <div id="projects"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2 class="section__title">Новости</h2>
+        <div id="news"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div id="ads"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar } from '/js/auth.js';
+    import { api } from '/js/api.js';
+    import { searchSpecialists, renderSpecialistsGrid, showLoader } from '/js/search.js';
+    import { loadProjects, renderProjectsGrid, showLoader as showProjectsLoader } from '/js/projects.js';
+    import { loadNews, renderNewsList } from '/js/news.js';
+    import { renderStats } from '/js/admin.js';
+    import { getUploadUrl } from '/js/api.js';
+
+    initPage('home');
+    initTheme();
+    initNavbar();
+
+    document.getElementById('home-search').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = document.getElementById('search-input').value;
+      window.location.href = `/pages/specialists.html?search=${encodeURIComponent(q)}`;
+    });
+
+    async function loadHome() {
+      try {
+        const stats = await api('/stats');
+        if (stats?.data) renderStats(stats.data, document.getElementById('stats'));
+      } catch {
+        document.getElementById('stats').innerHTML = '<div class="empty-state">Статистика недоступна</div>';
+      }
+
+      showLoader(document.getElementById('specialists'));
+      try {
+        const data = await searchSpecialists({ limit: 4 });
+        renderSpecialistsGrid(data.profiles, document.getElementById('specialists'));
+      } catch {
+        document.getElementById('specialists').innerHTML = '<div class="empty-state">Специалисты недоступны</div>';
+      }
+
+      showProjectsLoader(document.getElementById('projects'));
+      try {
+        const data = await loadProjects({ limit: 4, sort: 'popular' });
+        renderProjectsGrid(data.projects, [], document.getElementById('projects'));
+      } catch {
+        document.getElementById('projects').innerHTML = '<div class="empty-state">Проекты недоступны</div>';
+      }
+
+      try {
+        const data = await loadNews({ limit: 3 });
+        renderNewsList(data.news, document.getElementById('news'));
+      } catch {
+        document.getElementById('news').innerHTML = '<div class="empty-state">Новости недоступны</div>';
+      }
+
+      try {
+        const ads = await api('/ads?placement=home_top');
+        const adsEl = document.getElementById('ads');
+        if (ads.data?.length) {
+          adsEl.innerHTML = ads.data.map((ad) => `
+            <a href="${ad.link || '#'}" target="_blank" class="ad-banner">
+              ${ad.image ? `<img src="${getUploadUrl(ad.image)}" alt="${ad.title}">` : `<div class="card card__body">${ad.title}</div>`}
+            </a>
+          `).join('');
+        }
+      } catch { /* ignore */ }
+    }
+
+    loadHome();
+  </script>
+</body>
+</html>

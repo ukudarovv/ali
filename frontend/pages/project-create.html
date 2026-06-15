@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Создать проект — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container" style="max-width:640px">
+    <div class="page-header"><h1>Создать проект</h1></div>
+    <div id="error" class="alert alert--error" hidden></div>
+    <form id="form">
+      <div class="form-group"><label>Название</label><input class="form-input" name="title" required></div>
+      <div class="form-group"><label>Описание</label><textarea class="form-textarea" name="description" required></textarea></div>
+      <div class="form-group"><label>Технологии (через запятую)</label><input class="form-input" name="technologies" placeholder="HTML, CSS, JavaScript"></div>
+      <div class="form-group"><label>Ссылка на сайт</label><input class="form-input" name="websiteUrl" type="url"></div>
+      <div class="form-group"><label>GitHub</label><input class="form-input" name="githubUrl" type="url"></div>
+      <div class="form-group"><label>Скриншоты</label><input type="file" id="screenshots" accept="image/*" multiple></div>
+      <button class="btn btn--primary">Создать</button>
+    </form>
+  </div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar, requireAuth } from '/js/auth.js';
+    import { createProject, uploadScreenshots } from '/js/projects.js';
+
+    if (!requireAuth()) throw new Error('auth');
+    initPage('projects'); initTheme(); initNavbar();
+
+    document.getElementById('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('error');
+      errorEl.hidden = true;
+      const fd = new FormData(e.target);
+      const body = {
+        title: fd.get('title'),
+        description: fd.get('description'),
+        websiteUrl: fd.get('websiteUrl') || '',
+        githubUrl: fd.get('githubUrl') || '',
+        technologies: fd.get('technologies') ? fd.get('technologies').split(',').map(t => t.trim()).filter(Boolean) : [],
+      };
+      try {
+        const project = await createProject(body);
+        const files = document.getElementById('screenshots').files;
+        if (files.length) await uploadScreenshots(project._id, files);
+        window.location.href = `project-detail.html?id=${project._id}`;
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>

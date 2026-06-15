@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+backend/.env
+
+# Uploads (keep folder structure)
+backend/uploads/**/*
+!backend/uploads/**/.gitkeep
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Playwright / tests
+playwright-report/
+test-results/
+
+# IDE
+.vscode/
+.idea/

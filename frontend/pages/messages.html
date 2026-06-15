@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сообщения — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/messages.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container">
+    <div class="page-header"><h1>Сообщения</h1></div>
+    <div class="split-layout">
+      <div class="dialogs-list" id="dialogs"></div>
+      <div class="messages-panel">
+        <div class="messages-panel__header" id="chat-header">Выберите диалог</div>
+        <div class="messages-list" id="messages"></div>
+        <form class="messages-input" id="msg-form" hidden>
+          <input class="form-input" id="msg-text" placeholder="Сообщение..." required>
+          <button class="btn btn--primary">Отправить</button>
+        </form>
+      </div>
+    </div>
+  </div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar, requireAuth, getUser } from '/js/auth.js';
+    import { loadDialogs, loadMessages, sendMessage, markAsRead, renderDialogs, renderMessages } from '/js/messages.js';
+    import { getQueryParam } from '/js/api.js';
+
+    if (!requireAuth()) throw new Error('auth');
+    initPage(''); initTheme(); initNavbar();
+
+    let activeDialogId = null;
+    let receiverId = getQueryParam('userId');
+    const user = getUser();
+
+    async function openDialog(dialogId, otherName) {
+      activeDialogId = dialogId;
+      document.getElementById('chat-header').textContent = otherName || 'Диалог';
+      document.getElementById('msg-form').hidden = false;
+      const messages = await loadMessages(dialogId);
+      renderMessages(messages, document.getElementById('messages'), user.id);
+      await markAsRead(dialogId);
+    }
+
+    async function refreshDialogs() {
+      const dialogs = await loadDialogs();
+      renderDialogs(dialogs, document.getElementById('dialogs'), activeDialogId, async (id) => {
+        const d = dialogs.find(x => x._id === id);
+        const name = d?.otherUser ? [d.otherUser.firstName, d.otherUser.lastName].filter(Boolean).join(' ') : 'Диалог';
+        receiverId = d?.otherUser?.userId?.toString();
+        await openDialog(id, name);
+        refreshDialogs();
+      });
+
+      if (receiverId && !activeDialogId) {
+        const existing = dialogs.find(d => d.participants.some(p => p.toString() === receiverId));
+        if (existing) {
+          const name = existing.otherUser ? [existing.otherUser.firstName, existing.otherUser.lastName].filter(Boolean).join(' ') : '';
+          await openDialog(existing._id, name);
+        } else {
+          document.getElementById('chat-header').textContent = 'Новый диалог';
+          document.getElementById('msg-form').hidden = false;
+        }
+      }
+    }
+
+    document.getElementById('msg-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = document.getElementById('msg-text').value.trim();
+      if (!text) return;
+      if (!receiverId) { alert('Выберите диалог'); return; }
+      await sendMessage(receiverId, text);
+      document.getElementById('msg-text').value = '';
+      await refreshDialogs();
+      if (activeDialogId) {
+        const messages = await loadMessages(activeDialogId);
+        renderMessages(messages, document.getElementById('messages'), user.id);
+      }
+    });
+
+    refreshDialogs();
+  </script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="auth-page">
+    <div class="auth-card">
+      <h1>Вход</h1>
+      <p class="auth-card__subtitle">Войдите в свой аккаунт</p>
+      <form id="login-form">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label for="password">Пароль</label>
+          <input type="password" id="password" class="form-input" required>
+        </div>
+        <div id="error" class="form-error" hidden></div>
+        <button type="submit" class="btn btn--primary" style="width:100%">Войти</button>
+      </form>
+      <p class="auth-footer">Нет аккаунта? <a href="register.html">Зарегистрироваться</a></p>
+    </div>
+  </main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar, login, isLoggedIn } from '/js/auth.js';
+
+    if (isLoggedIn()) window.location.href = '/pages/profile.html';
+    initPage('');
+    initTheme();
+    initNavbar();
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('error');
+      errorEl.hidden = true;
+      try {
+        await login(document.getElementById('email').value, document.getElementById('password').value);
+        window.location.href = '/pages/profile.html';
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>

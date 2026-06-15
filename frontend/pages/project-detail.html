@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Проект — Portfolio Platform</title>
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/reset.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/projects.css">
+</head>
+<body>
+  <div id="app-header"></div>
+  <main class="main"><div class="container" id="content"></div></main>
+  <div id="app-footer"></div>
+  <script type="module">
+    import { initPage } from '/js/layout.js';
+    import { initTheme } from '/js/theme.js';
+    import { initNavbar, isLoggedIn } from '/js/auth.js';
+    import { loadProject } from '/js/projects.js';
+    import { loadComments, addComment, renderComments } from '/js/comments.js';
+    import { initLikeButton } from '/js/likes.js';
+    import { getUploadUrl, getQueryParam, formatDate } from '/js/api.js';
+
+    initPage('projects'); initTheme(); initNavbar();
+
+    const id = getQueryParam('id');
+    if (!id) { document.getElementById('content').innerHTML = '<div class="alert alert--error">ID не указан</div>'; throw new Error(); }
+
+    let parentCommentId = null;
+
+    async function load() {
+      const content = document.getElementById('content');
+      content.innerHTML = '<div class="loader-wrap"><span class="loader"></span> Загрузка...</div>';
+      try {
+        const { project, author } = await loadProject(id);
+        const authorName = author ? [author.firstName, author.lastName].filter(Boolean).join(' ') || author.username : '';
+
+        content.innerHTML = `
+          <article>
+            <h1>${project.title}</h1>
+            <div class="project-detail__meta">
+              <span>Автор: ${authorName}</span>
+              <span>${formatDate(project.createdAt)}</span>
+              <span id="likes-count">❤️ ${project.likesCount}</span>
+            </div>
+            <div class="project-links">
+              ${project.websiteUrl ? `<a href="${project.websiteUrl}" target="_blank" class="btn btn--ghost btn--sm">🌐 Сайт</a>` : ''}
+              ${project.githubUrl ? `<a href="${project.githubUrl}" target="_blank" class="btn btn--ghost btn--sm">GitHub</a>` : ''}
+              ${isLoggedIn() ? `<button id="like-btn" class="btn btn--ghost btn--sm like-btn">🤍 Лайк</button>` : ''}
+            </div>
+            <div class="tech-list">${(project.technologies||[]).map(t=>`<span class="badge badge--skill">${t}</span>`).join('')}</div>
+            <p style="margin:1rem 0">${project.description}</p>
+            <div class="project-screenshots">${(project.screenshots||[]).map(s=>`<img src="${getUploadUrl(s)}" alt="">`).join('')}</div>
+            <section class="comments-section">
+              <h2>Комментарии (${project.commentsCount})</h2>
+              <div id="comments"></div>
+              ${isLoggedIn() ? `
+                <form class="comment-form" id="comment-form">
+                  <div class="form-group"><textarea class="form-textarea" id="comment-text" placeholder="Написать комментарий..." required></textarea></div>
+                  <button class="btn btn--primary">Отправить</button>
+                </form>` : '<p class="card__text">Войдите, чтобы комментировать</p>'}
+            </section>
+          </article>
+        `;
+
+        if (isLoggedIn()) {
+          const likeCtrl = initLikeButton(document.getElementById('like-btn'), project._id, document.getElementById('likes-count'));
+          await likeCtrl.load();
+        }
+
+        const comments = await loadComments(project._id);
+        renderComments(comments, document.getElementById('comments'), (replyId) => {
+          parentCommentId = replyId;
+          document.getElementById('comment-text').placeholder = 'Ответ на комментарий...';
+          document.getElementById('comment-text').focus();
+        });
+
+        document.getElementById('comment-form')?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const text = document.getElementById('comment-text').value;
+          await addComment(project._id, text, parentCommentId);
+          parentCommentId = null;
+          load();
+        });
+      } catch (err) {
+        content.innerHTML = `<div class="alert alert--error">${err.message}</div>`;
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
